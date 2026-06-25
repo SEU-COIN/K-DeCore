@@ -1,111 +1,165 @@
-# 【NeurIPS' 2025】K-DECORE: Facilitating Knowledge Transfer in Continual Structured Knowledge Reasoning via Knowledge Decoupling
+# K-DeCore: Facilitating Knowledge Transfer in Continual Structured Knowledge Reasoning via Knowledge Decoupling
 
-## Overview
+Official implementation for our **NeurIPS 2025** conference paper, **K-DeCore: Facilitating Knowledge Transfer in Continual Structured Knowledge Reasoning via Knowledge Decoupling**.
 
-K-DECORE (Knowledge DEcoupling for COntinual REasoning) is a novel framework for continual structured knowledge reasoning (CSKR) that enables large language models to effectively handle sequential SKR tasks while maintaining a fixed parameter count. 
+![K-DeCore overview](https://github.com/user-attachments/assets/d13a6aa5-bcb5-4049-a354-3c10e7574872)
 
-![image](https://github.com/user-attachments/assets/d13a6aa5-bcb5-4049-a354-3c10e7574872)
+K-DeCore addresses continual structured knowledge reasoning (CSKR) with a fixed backbone model and two continual LoRA modules:
 
-The framework introduces:
-- 🔄 Knowledge decoupling mechanism for task-specific and task-agnostic reasoning
-- 🧠 Dual-perspective memory consolidation
-- 🔍 Structure-guided pseudo-data synthesis
-- 📈 State-of-the-art performance across multiple SKR benchmarks
+- **Stage 1: schema filtering** learns a task-agnostic schema-selection skill over a unified DB-style schema representation.
+- **Stage 2: query building** learns task-specific executable query generation with replay over query structures.
+- **Dual-perspective memory** stores 5 schema-memory samples and 5 query-memory samples per previous task.
+- **Structure-guided pseudo-data synthesis** uses Qwen2.5-7B-Instruct to synthesize query structures and generate natural-language questions.
 
-## Features
+## Environment
 
-- **Knowledge Decoupling**: Separates reasoning into task-specific schema filtering and task-agnostic query building
-- **Dual Memory Mechanism**: 
-  - Schema memory for comprehensive task coverage
-  - Query memory for preserving diverse query structures
-- **Pseudo Query Synthesis**: Generates novel structured queries to enhance generalization
-- **PEFT-based Architecture**: Uses lightweight parameter-efficient fine-tuning modules
-- **Multi-Task Support**: Handles diverse SKR tasks with heterogeneous schemas
-
-## Requirements
+Install LLaMA-Factory in the active Python environment:
 
 ```bash
-# install LLaMA-Factory
-git clone --depth 1 http://github.com/hiyouga/LLaMA-Factory.git
-cd LLaMA-Factory
-pip install -e ".[torch,metrics]"
-```
-
-```bash
+git clone --depth 1 https://github.com/hiyouga/LLaMA-Factory.git /tmp/LLaMA-Factory
+pip install -e "/tmp/LLaMA-Factory[torch,metrics]"
 pip install -r requirements.txt
 ```
 
-## Quick Start
-
-```bash
-bash K-DECORE_order1_llama3.sh
-```
-
-## Directory Structure
-
-```
-K-DECORE/
-├── data/                   # Dataset storage
-├── model/                  # Model implementation
-├── train.py               # Training script
-├── evaluate.py            # Evaluation script
-├── K-DECORE.sh           # Main training pipeline
-└── requirements.txt       # Dependencies
-```
+The experiments in the paper use LoRA rank 8, LoRA alpha 16, learning rate `5e-5`, 5 epochs, input length 1024, output length 256, and Qwen2.5-7B-Instruct for pseudo-sample synthesis.
 
 ## Data
 
-The framework is evaluated on four benchmark datasets:
-- GrailQA
-- MTOP 
-- Spider
-- CompWebQ
+This repository includes the order-1 CSKR stream for:
 
-## Data Preparation
+- `data/CSKR_2stages_order1_llama3`
+- `data/CSKR_2stages_order1_qwen2.5`
 
-### 1. Evaluation Directory Structure
+The dataset contains four tasks in order: GrailQA, MTOP, Spider, and CompWebQ.
+
+Generated replay artifacts are intentionally not committed:
+
+- `data/*_qgen/`
+- `data/*_replay/`
+- `data/*_replay_memory/`
+- `config/`, `logs/`, and `saves/`
+
+They are rebuilt by the training script.
+
+## External Resources
+
+Set these paths or Hugging Face model ids before training:
+
+```bash
+export BASE_MODEL_PATH=/path/to/Meta-Llama-3-8B-Instruct
+export QGEN_BASE_MODEL=/path/to/Qwen2.5-7B-Instruct
+export EMBEDDING_MODEL_PATH=/path/to/bge-large-en-v1.5
 ```
-K-DECORE/
-├── data/                      # Training dataset storage
-└── evaluate/                  # Evaluation scripts and assets
-    └── database/
-        └── spider/            # <-- Setup needed for Spider
-            ├── database/      # Folder containing multiple .sqlite files
-            ├── dev_gold.sql
-            ├── dev.json
-            ├── tables.json
-            └── ...
+
+For Qwen2.5 backbone runs:
+
+```bash
+export MODEL_NAME=qwen2.5
+export BASE_MODEL_PATH=/path/to/Qwen2.5-7B-Instruct
 ```
 
-### 2. Dataset Setup Guidelines
-#### 📊 Spider Dataset Setup
-The evaluation scripts require the complete Spider SQL schemas. You can quickly download the pre-packaged environment from the [StructLM](https://github.com/TIGER-AI-Lab/StructLM/tree/main/third_party/spider) repository.
+### Spider
 
-1. Download the spider folder from the link above.
-2. Unzip and place the entire contents into evaluate/database/spider/.
-3. Crucial: Ensure that the final path containing all the SQLite databases is exactly evaluate/database/spider/database/.
+Spider exact-match evaluation can run from serialized schema metadata when sqlite files are absent. For full compatibility with the official evaluator, place Spider sqlite databases at:
 
-#### 🌐 CompWebQ (ComplexWebQuestions) Knowledge Graph Setup
-Evaluating the CompWebQ task requires interacting with a local deployment of the Freebase Knowledge Graph.
+```text
+evaluate/database/spider/database/
+```
 
-1. Graph Database: Ensure you have installed and populated a Virtuoso instance with the official Freebase RDF triples (or the specific subset required for CompWebQ evaluation).
-2. SPARQL Endpoint: Start your local Virtuoso server before triggering the evaluation script.
-3. Configuration: Double-check your SPARQL endpoint connection string (typically http://localhost:8890/sparql) inside the evaluate/configure/ configuration files to match your local port setup.
+### CompWebQ / Freebase
 
-## Results
+CompWebQ evaluation requires a Freebase SPARQL endpoint. By default the code uses:
 
-K-DECORE achieves state-of-the-art performance on continual SKR tasks, demonstrating:
-- Effective knowledge transfer across diverse tasks
-- Reduced catastrophic forgetting
-- Enhanced generalization to novel query structures
+```bash
+export KB_ENDPOINT=http://localhost:3001/sparql
+```
+
+If you maintain a local Virtuoso deployment, set the endpoint and startup
+variables for your machine:
+
+```bash
+export VIRTUOSO_DIR=/path/to/virtuoso
+export VIRTUOSO_DB=virtuoso_db
+export SPARQL_PORT=3001
+export KB_ENDPOINT=http://localhost:3001/sparql
+export ENSURE_VIRTUOSO=true
+```
+
+The startup command used by `ENSURE_VIRTUOSO=true` is:
+
+```bash
+cd "$VIRTUOSO_DIR"
+python3 virtuoso.py start "$SPARQL_PORT" -d "$VIRTUOSO_DB"
+```
+
+## Full K-DeCore Training
+
+Run the complete replay-enabled K-DeCore pipeline:
+
+```bash
+MODEL_NAME=llama3 \
+BASE_MODEL_PATH=/path/to/Meta-Llama-3-8B-Instruct \
+QGEN_BASE_MODEL=/path/to/Qwen2.5-7B-Instruct \
+EMBEDDING_MODEL_PATH=/path/to/bge-large-en-v1.5 \
+KB_ENDPOINT=http://localhost:3001/sparql \
+bash scripts/run_kdecore_full_replay.sh
+```
+
+The script performs:
+
+1. Reverse query-to-question data construction.
+2. QGen LoRA training.
+3. Schema-memory and query-memory construction.
+4. LLM-based pseudo query-structure synthesis plus question generation.
+5. Stage-1 continual schema-filtering training and inference.
+6. Stage-2 continual query-building training, inference, and evaluation.
+7. Final AA/BWT metric summarization.
+
+Useful environment variables:
+
+```bash
+export TRAIN_GPUS=0
+export INFER_GPU=0
+export QGEN_GPUS=0
+export PSEUDO_GPU=0
+export METHOD_NAME=full_kdecore_replay
+export FORCE_REBUILD_QGEN_DATA=false
+export FORCE_REBUILD_REPLAY_DATA=false
+export STRUCTURE_SYNTHESIS=llm
+export VALIDATE_PSEUDO_SPARQL=true
+```
+
+To use the faster skeleton/schema swap fallback instead of LLM structure synthesis:
+
+```bash
+export STRUCTURE_SYNTHESIS=swap
+```
+
+## Metrics
+
+After a run, metrics are written under:
+
+```text
+saves/<dataset>/<model>/<method>/stage2/task*/result/*_metrics.json
+```
+
+Summarize a completed run:
+
+```bash
+python scripts/summarize_metrics.py \
+  --stage2-root saves/CSKR_2stages_order1_llama3/llama3/full_kdecore_replay/stage2 \
+  --output saves/CSKR_2stages_order1_llama3/llama3/full_kdecore_replay/summary_metrics.json
+```
+
+The script reports the lower-triangular task metric matrix, final average accuracy (AA), and backward transfer (BWT). GrailQA, MTOP, and Spider use exact match; CompWebQ uses average F1.
 
 ## Citation
 
 ```bibtex
-@article{chen2025k,
+@inproceedings{chen2025kdecore,
   title={K-DeCore: Facilitating Knowledge Transfer in Continual Structured Knowledge Reasoning via Knowledge Decoupling},
   author={Chen, Yongrui and Huang, Yi and Liu, Yunchang and Zhang, Shenyu and He, Junhao and Wu, Tongtong and Qi, Guilin and Wu, Tianxing},
-  journal={arXiv preprint arXiv:2509.16929},
+  booktitle={Advances in Neural Information Processing Systems},
   year={2025}
 }
 ```

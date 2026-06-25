@@ -44,8 +44,9 @@ def vllm_infer(
     temperature: float = 0.95,
     top_p: float = 0.7,
     top_k: int = 50,
-    max_new_tokens: int = 1024,
+    max_new_tokens: int = 256,
     repetition_penalty: float = 1.0,
+    gpu_memory_utilization: float = 0.8,
     skip_special_tokens: bool = True,
     seed: Optional[int] = None,
     pipeline_parallel_size: int = 1,
@@ -140,7 +141,7 @@ def vllm_infer(
         "pipeline_parallel_size": pipeline_parallel_size,
         "disable_log_stats": True,
         "enable_lora": model_args.adapter_name_or_path is not None,
-        "gpu_memory_utilization": 0.8,
+        "gpu_memory_utilization": gpu_memory_utilization,
     }
     if template_obj.mm_plugin.__class__.__name__ != "BasePlugin":
         engine_args["limit_mm_per_prompt"] = {"image": 4, "video": 2, "audio": 2}

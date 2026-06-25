@@ -95,11 +95,10 @@ def main():
     parser.add_argument("--pred_file",  required=True, help="pred JSON path")
     parser.add_argument("--test_file",  required=True, help="gold JSON path")
     parser.add_argument("--save_file",  required=True, help="save path")
-    parser.add_argument("--kb_endpoint", default="http://10.201.38.151:3001/sparql",
+    parser.add_argument("--kb_endpoint", default=os.getenv("KB_ENDPOINT", "http://localhost:3001/sparql"),
                         help="for SPARQL endpoint")
     args = parser.parse_args()
 
-    # 加载预测与测试数据
     preds = json.load(open(args.pred_file, 'r'))
     test_data = json.load(open(args.test_file, 'r'))
     assert len(preds) == len(test_data), "number of predictions and test data do not match"

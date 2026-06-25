@@ -1,1 +1,14 @@
+__pycache__/
+*.py[cod]
+*.log
+*.env
+.DS_Store
+
+config/
+logs/
+saves/
 evaluate/database/
+
+data/*_qgen/
+data/*_replay/
+data/*_replay_memory/
